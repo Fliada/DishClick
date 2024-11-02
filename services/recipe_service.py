@@ -9,16 +9,13 @@ async def process_photo(file):
     # Добавить вызов модели для обработки фото
     recipe = recipes_db.get("Борщ")
     if recipe:
-        return {"recipe": recipe}
+        return {recipe}
 
 
-
-async def get_recipe_by_name(dish_name: str) -> Union[dict, None]:
+async def get_recipe_by_name(dish_name: str):
     recipe = recipes_db.get(dish_name)
     if recipe:
-        return {"recipe": recipe}
-    return {"error": "Рецепт не найден"}
-
+        return recipe
 
 
 def find_recipes_by_ingredients(ingredients: Set[str]) -> List[Recipe]:
