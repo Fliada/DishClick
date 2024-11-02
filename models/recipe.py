@@ -8,4 +8,4 @@ class Recipe(BaseModel):
     dishName: str
     cook_time: str
     ingredients: List[Ingredient]
-    recipe: str
+    recipe: List[str]

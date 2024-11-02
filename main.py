@@ -10,17 +10,6 @@ app = FastAPI()
 # Подключаем роуты
 #app.include_router(recipe.get_recipe_by_photo, prefix="/recipes")
 app.include_router(recipe.router, prefix="/api/recipes")
-recipes_db = {
-    "Борщ": Recipe(
-        dishName="Борщ",
-        cook_time="1 час",
-        ingredients=[
-            Ingredient(name="Свекла", count="3 шт."),
-            Ingredient(name="Морковь", count="2 шт.")
-        ],
-        recipe="Варите овощи в воде, добавляйте специи и готовьте до готовности.",
-    )
-}
 
 history_db = [
     HistoryRecord(id=1, timestamp="2024-10-01T12:00:00Z", query="Борщ"),
