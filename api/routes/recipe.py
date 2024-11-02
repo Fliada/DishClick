@@ -32,4 +32,4 @@ async def get_recipe_by_photo(file: UploadFile = File(...)):
 async def get_recipes_by_ingredients(request: by_ingredients_Dto):
     ingredients_set = set(request.ingredients)
     matched_recipes = find_recipes_by_ingredients(ingredients_set)
-    return matched_recipes if matched_recipes else []
+    return matched_recipes[0] if matched_recipes else {}
