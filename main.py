@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from api.routes import recipe
 from models.histoty_record import HistoryRecord
 from models.ingredient import Ingredient
@@ -7,6 +8,19 @@ from models.calories import Calories
 
 app = FastAPI()
 
+
+origins = [
+    "http://localhost:3000",
+    "http://example.com"
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
 # Подключаем роуты
 #app.include_router(recipe.get_recipe_by_photo, prefix="/recipes")
 app.include_router(recipe.router, prefix="/api/recipes")
