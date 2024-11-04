@@ -1,7 +1,11 @@
 from fastapi import APIRouter, File, UploadFile
 
 from models.by_ingredients_Dto import by_ingredients_Dto
-from services.recipe_service import process_photo, get_recipe_by_name, find_recipes_by_ingredients, recipes_db
+from services.recipe_service import (
+    process_photo,
+    get_recipe_by_name,
+    find_recipes_by_ingredients,
+)
 
 router = APIRouter()
 
@@ -24,7 +28,9 @@ async def get_recipe_by_name_route(dish_name: str):
 @router.post("/recipe_by_photo")
 async def get_recipe_by_photo(file: UploadFile = File(...)):
     # Вызов сервиса для обработки фото
-    result = await process_photo(file)
+    file_bytes = await file.read()
+    
+    result = await process_photo(file_bytes)
     return result
 
 
@@ -32,4 +38,4 @@ async def get_recipe_by_photo(file: UploadFile = File(...)):
 async def get_recipes_by_ingredients(request: by_ingredients_Dto):
     ingredients_set = set(request.ingredients)
     matched_recipes = find_recipes_by_ingredients(ingredients_set)
-    return matched_recipes[0] if matched_recipes else {}
+    return matched_recipes

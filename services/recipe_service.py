@@ -1,58 +1,151 @@
+import base64
+import json
+from logging import Logger
+from typing import Set
+
+import aiohttp
+
+import config
 from models.ingredient import Ingredient
 from models.recipe import Recipe
-from models.calories import Calories
-from typing import Union, Set, List
+
+logger = Logger(__name__)
 
 
 async def process_photo(file):
-    # Здесь логика обработки изображения и извлечение рецепта
-    # Добавить вызов модели для обработки фото
-    recipe = recipes_db.get("Борщ")
-    if recipe:
-        return {recipe}
+    """Обрабатывает изображение и извлекает рецепт блюда через Ollama.
+
+    Args:
+        file (str): Путь к изображению блюда.
+
+    Returns:
+        Recipe: Объект рецепта.
+    """
+
+    encoded_photo = base64.b64encode(file).decode("utf-8")
+
+    with open(config.PROMPTS_PATH.PHOTO.value, "r", encoding="utf-8") as f:
+        prompt = f.read()
+
+    response_text = await fetch_recipe_by_photo(prompt, encoded_photo)
+
+    recipe = parse_recipe_response(response_text)
+    return recipe
 
 
-async def get_recipe_by_name(dish_name: str):
-    recipe = recipes_db.get(dish_name)
-    if recipe:
-        return recipe
+async def get_recipe_by_name(dish_name: str) -> Recipe:
+    """Получить рецепт по названию блюда с форматированием.
+
+    Args:
+        dish_name (str): Название блюда.
+
+    Returns:
+        Recipe: Форматированный рецепт.
+    """
+    with open(config.PROMPTS_PATH.NAME.value, "r", encoding="utf-8") as f:
+        prompt_template = f.read()
+
+    prompt = prompt_template.format(dish_name=dish_name)
+    recipe_text = await fetch_recipe(prompt)
+
+    with open(config.formatting_prompts_path, "r", encoding="utf-8") as f:
+        formatting_prompt_template = f.read()
+
+    formatting_prompt = formatting_prompt_template.format(recipe=recipe_text)
+    formatted_recipe = await fetch_recipe(formatting_prompt)
+
+    return parse_recipe_response(formatted_recipe)
 
 
-def find_recipes_by_ingredients(ingredients: Set[str]) -> List[Recipe]:
-    """Функция для поиска рецептов, содержащих хотя бы один из заданных ингредиентов."""
+async def find_recipes_by_ingredients(ingredients: Set[str]) -> list[Recipe]:
+    """Поиск рецептов по заданным ингредиентам через Ollama.
+
+    Args:
+        ingredients (Set[str]): Перечень ингредиентов для поиска.
+
+    Returns:
+        list[Recipe]: Список найденных рецептов.
+    """
+    prompt_template = config.PROMPTS_PATH.INGREDIENTS.value
     matched_recipes = []
-    for recipe in recipes_db.values():
-        recipe_ingredients = {ingredient.name for ingredient in recipe.ingredients}
-        if ingredients & recipe_ingredients:  # Проверка на пересечение
+
+    with open(config.PROMPTS_PATH.INGREDIENTS.value, "r", encoding="utf-8") as f:
+        prompt_template = f.read()
+
+    prompt = prompt_template.format(ingredients=", ".join(ingredients))
+
+    response_text = await fetch_recipe(prompt)
+    recipes_data = response_text.split("\n")
+
+    for recipe_data in recipes_data:
+        recipe = parse_recipe_response(recipe_data)
+        if recipe:
             matched_recipes.append(recipe)
+
     return matched_recipes
 
 
-recipes_db = {
-    "Борщ": Recipe(
-        dishName="Борщ",
-        cook_time="1 час",
-        ingredients=[
-            Ingredient(name="Свекла", count="3 шт."),
-            Ingredient(name="Морковь", count="2 шт."),
-        ],
-        recipe=[
-            "1. Нарежьте свеклу и морковь.",
-            "2. Варите овощи в воде.",
-            "3. Добавьте специи и готовьте до готовности."
-        ],
-    ),
-    "Плов": Recipe(
-        dishName="Плов",
-        cook_time="1.5 часа",
-        ingredients=[
-            Ingredient(name="Рис", count="200 г"),
-            Ingredient(name="Мясо", count="300 г"),
-        ],
-        recipe=[
-            "1. Обжарьте мясо.",
-            "2. Добавьте рис и специи.",
-            "3. Варите до готовности, добавляя воду по мере необходимости."
-        ],
-    )
-}
+async def fetch_recipe(prompt: str) -> str:
+    """Отправляет запрос на Ollama для получения текста рецепта.
+
+    Args:
+        prompt (str): Сгенерированный текст запроса.
+
+    Returns:
+        str: Ответ от Ollama из ключа response.
+    """
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            config.OLLAMA_URL,
+            json={"model": config.MODEL_LLAMA, "prompt": prompt, "stream": False},
+        ) as response:
+            result = await response.json()
+            return result["response"]
+
+
+async def fetch_recipe_by_photo(prompt: str, photo: str) -> str:
+    """Отправляет запрос на Ollama для получения текста рецепта.
+
+    Args:
+        prompt (str): Сгенерированный текст запроса.
+
+    Returns:
+        str: Ответ от Ollama из ключа response.
+    """
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            config.OLLAMA_URL,
+            json={
+                "model": config.MODEL_LLAVA,
+                "prompt": prompt,
+                "stream": False,
+                "images": [photo],
+            },
+        ) as response:
+            result = await response.json()
+            return result["response"]
+
+
+def parse_recipe_response(response: str) -> Recipe:
+    """Парсит JSON-ответ в объект Recipe.
+
+    Args:
+        response (str): Форматированный JSON-ответ.
+
+    Returns:
+        Recipe: Объект рецепта.
+    """
+    try:
+        response_data = json.loads(response)
+        ingredients = [
+            Ingredient(name=item["name"], count=item["count"])
+            for item in response_data["ingredients"]
+        ]
+        return Recipe(
+            dishName=response_data["dishName"],
+            cook_time=response_data["cook_time"],
+            ingredients=ingredients,
+            recipe=response_data["recipe"],
+        )
+    except Exception as e:
+        logger.error(f"Произошла ошибка: {e}\nТекущий запрос: {response}")
