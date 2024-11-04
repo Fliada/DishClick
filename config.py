@@ -13,3 +13,4 @@ class PROMPTS_PATH(Enum):
     NAME=prompts_path / "dish_by_name.txt"
     INGREDIENTS=prompts_path / "dish_by_ingredients.txt"
     PHOTO=prompts_path / "dish_by_photo.txt"
+    
