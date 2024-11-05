@@ -8,6 +8,8 @@ MODEL_LLAVA=getenv("MODEL_LLAVA")
 
 prompts_path = Path("prompts/generate")
 formatting_prompts_path = prompts_path.parent / "formatting.txt"
+translating_prompts_path = prompts_path.parent / "translating.txt"
+
 
 class PROMPTS_PATH(Enum):
     NAME=prompts_path / "dish_by_name.txt"

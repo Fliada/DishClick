@@ -29,8 +29,19 @@ async def process_photo(file):
 
     response_text = await fetch_recipe_by_photo(prompt, encoded_photo)
 
-    recipe = parse_recipe_response(response_text)
-    return recipe
+    
+    with open(config.translating_prompts_path, "r", encoding="utf-8") as f:
+        translating_prompt_template = f.read()
+    translating_prompt = translating_prompt_template.format(recipe=response_text)
+    translated_recipe = await fetch_recipe(translating_prompt)
+    
+    with open(config.formatting_prompts_path, "r", encoding="utf-8") as f:
+        formatting_prompt_template = f.read()
+    formatting_prompt = formatting_prompt_template.format(recipe=translated_recipe)
+    formatted_recipe = await fetch_recipe(formatting_prompt)
+    
+    return parse_recipe_response(formatted_recipe)
+
 
 
 async def get_recipe_by_name(dish_name: str) -> Recipe:
@@ -52,7 +63,11 @@ async def get_recipe_by_name(dish_name: str) -> Recipe:
         formatting_prompt_template = f.read()
 
     formatting_prompt = formatting_prompt_template.format(recipe=recipe_text)
-    formatted_recipe = await fetch_recipe(formatting_prompt)
+    
+    for i in range(2):
+        formatted_recipe = await fetch_recipe(formatting_prompt)
+        if formatted_recipe is not None:
+            break
 
     return parse_recipe_response(formatted_recipe)
 
@@ -123,6 +138,7 @@ async def fetch_recipe_by_photo(prompt: str, photo: str) -> str:
             },
         ) as response:
             result = await response.json()
+            logger.fatal(result)
             return result["response"]
 
 
@@ -136,6 +152,7 @@ def parse_recipe_response(response: str) -> Recipe:
         Recipe: Объект рецепта.
     """
     try:
+        logger.info(f"Форматированный запрос модели: {response}")
         response_data = json.loads(response)
         ingredients = [
             Ingredient(name=item["name"], count=item["count"])
