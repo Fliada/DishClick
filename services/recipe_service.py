@@ -9,6 +9,11 @@ import config
 from models.ingredient import Ingredient
 from models.recipe import Recipe
 
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy import Table
+from sqlalchemy.orm import sessionmaker
+
 logger = Logger(__name__)
 
 
@@ -29,19 +34,17 @@ async def process_photo(file):
 
     response_text = await fetch_recipe_by_photo(prompt, encoded_photo)
 
-    
     with open(config.translating_prompts_path, "r", encoding="utf-8") as f:
         translating_prompt_template = f.read()
     translating_prompt = translating_prompt_template.format(recipe=response_text)
     translated_recipe = await fetch_recipe(translating_prompt)
-    
+
     with open(config.formatting_prompts_path, "r", encoding="utf-8") as f:
         formatting_prompt_template = f.read()
     formatting_prompt = formatting_prompt_template.format(recipe=translated_recipe)
     formatted_recipe = await fetch_recipe(formatting_prompt)
-    
-    return parse_recipe_response(formatted_recipe)
 
+    return parse_recipe_response(formatted_recipe)
 
 
 async def get_recipe_by_name(dish_name: str) -> Recipe:
@@ -63,7 +66,7 @@ async def get_recipe_by_name(dish_name: str) -> Recipe:
         formatting_prompt_template = f.read()
 
     formatting_prompt = formatting_prompt_template.format(recipe=recipe_text)
-    
+
     for i in range(2):
         formatted_recipe = await fetch_recipe(formatting_prompt)
         if formatted_recipe is not None:
@@ -111,8 +114,8 @@ async def fetch_recipe(prompt: str) -> str:
     """
     async with aiohttp.ClientSession() as session:
         async with session.post(
-            config.OLLAMA_URL,
-            json={"model": config.MODEL_LLAMA, "prompt": prompt, "stream": False},
+                config.OLLAMA_URL,
+                json={"model": config.MODEL_LLAMA, "prompt": prompt, "stream": False},
         ) as response:
             result = await response.json()
             return result["response"]
@@ -129,13 +132,13 @@ async def fetch_recipe_by_photo(prompt: str, photo: str) -> str:
     """
     async with aiohttp.ClientSession() as session:
         async with session.post(
-            config.OLLAMA_URL,
-            json={
-                "model": config.MODEL_LLAVA,
-                "prompt": prompt,
-                "stream": False,
-                "images": [photo],
-            },
+                config.OLLAMA_URL,
+                json={
+                    "model": config.MODEL_LLAVA,
+                    "prompt": prompt,
+                    "stream": False,
+                    "images": [photo],
+                },
         ) as response:
             result = await response.json()
             logger.fatal(result)
@@ -166,3 +169,20 @@ def parse_recipe_response(response: str) -> Recipe:
         )
     except Exception as e:
         logger.error(f"Произошла ошибка: {e}\nТекущий запрос: {response}")
+
+
+class RecipeService:
+    def __init__(self, session_factory: sessionmaker, recipe_table: Table, link_new_table: Table):
+        self.session_factory = session_factory
+        self.recipe_table = recipe_table
+        self.link_new_table = link_new_table
+
+    async def get_recipe_photo_by_name(self, name_dish: str):
+        async with self.session_factory() as session:
+            query = (
+                select(self.recipe_table.c.name_dish, self.link_new_table.c.photo)
+                .join(self.link_new_table, self.recipe_table.c.id == self.link_new_table.c.id)
+                .where(self.recipe_table.c.name_dish == name_dish)
+            )
+            result = await session.execute(query)
+            return result.fetchone()

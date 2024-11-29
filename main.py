@@ -5,8 +5,12 @@ from models.histoty_record import HistoryRecord
 from models.ingredient import Ingredient
 from models.recipe import Recipe
 from models.calories import Calories
+from services.recipe_service import RecipeService
+
 
 app = FastAPI()
+
+
 
 
 origins = [
