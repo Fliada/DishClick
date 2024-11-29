@@ -4,6 +4,7 @@ from logging import Logger
 from typing import Set
 
 import aiohttp
+from PIL import Image
 
 import config
 from models.ingredient import Ingredient
@@ -15,6 +16,14 @@ logger = Logger(__name__)
 def encode_image(image_data: bytes) -> str:
     """Кодирует изображение в base64."""
     return base64.b64encode(image_data).decode("utf-8")
+
+def resize_image(image_data: bytes, max_size: int = 500) -> bytes:
+    """Изменяет размер изображения."""
+    image = Image.open(io.BytesIO(image_data))
+    image.thumbnail((max_size, max_size))
+    byte_array = io.BytesIO()
+    image.save(byte_array, format="JPEG", quality=95)
+    return byte_array.getvalue()
 
 async def process_photo(file: bytes) -> Recipe:
     """Обрабатывает изображение и извлекает рецепт."""
