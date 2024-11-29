@@ -35,7 +35,7 @@ async def process_photo(file: bytes) -> Recipe:
     with open(config.PROMPTS_PATH.PHOTO.value, "r", encoding="utf-8") as f:
         prompt = f.read()
 
-    response_text = await fetch_recipe(prompt, encoded_photo)
+    response_text = await fetch_recipe_by_photo(prompt, encoded_photo)
 
     return parse_recipe_response(response_text)
 
@@ -97,7 +97,7 @@ async def find_recipes_by_ingredients(ingredients: Set[str]) -> list[Recipe]:
     return matched_recipes
 
 
-async def fetch_recipe(prompt: str, encoded_image: str = None) -> str:
+async def fetch_recipe_by_photo(prompt: str, encoded_image: str = None) -> str:
     """Отправляет запрос в GPT API для получения ответа."""
     try:
         response = client.chat.completions.create(
@@ -126,52 +126,35 @@ async def fetch_recipe(prompt: str, encoded_image: str = None) -> str:
         logger.error(f"Error fetching recipe: {e}")
         raise
 
-
-async def fetch_recipe_by_photo(prompt: str, photo: str) -> str:
-    """Отправляет запрос на Ollama для получения текста рецепта.
-
-    Args:
-        prompt (str): Сгенерированный текст запроса.
-
-    Returns:
-        str: Ответ от Ollama из ключа response.
-    """
-    async with aiohttp.ClientSession() as session:
-        async with session.post(
-            config.OLLAMA_URL,
-            json={
-                "model": config.MODEL_LLAVA,
-                "prompt": prompt,
-                "stream": False,
-                "images": [photo],
-            },
-        ) as response:
-            result = await response.json()
-            logger.fatal(result)
-            return result["response"]
-
-
 def parse_recipe_response(response: str) -> Recipe:
-    """Парсит JSON-ответ в объект Recipe.
-
-    Args:
-        response (str): Форматированный JSON-ответ.
-
-    Returns:
-        Recipe: Объект рецепта.
-    """
+    """Парсит JSON или текстовый ответ в объект Recipe."""
     try:
-        logger.info(f"Форматированный запрос модели: {response}")
         response_data = json.loads(response)
         ingredients = [
-            Ingredient(name=item["name"], count=item["count"])
+            Ingredient(name=item["name"], count=item.get("count"))
             for item in response_data["ingredients"]
         ]
+
         return Recipe(
             dishName=response_data["dishName"],
-            cook_time=response_data["cook_time"],
+            cook_time=response_data.get("cook_time", "Не указано"),
             ingredients=ingredients,
             recipe=response_data["recipe"],
         )
-    except Exception as e:
-        logger.error(f"Произошла ошибка: {e}\nТекущий запрос: {response}")
+    except json.JSONDecodeError:
+        # Если ответ в текстовом формате
+        lines = response.split("\n")
+        dish_name = lines[0].strip() if lines else "Неизвестное блюдо"
+        ingredients = [
+            Ingredient(name=line.strip(), count=None)
+            for line in lines
+            if "–" in line or "-" in line
+        ]
+        recipe_steps = [step.strip() for step in lines if step.startswith("1.")]
+
+        return Recipe(
+            dishName=dish_name,
+            cook_time="Не указано",
+            ingredients=ingredients,
+            recipe=recipe_steps,
+        )
