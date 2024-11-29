@@ -2,9 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from api.routes import recipe
 from models.histoty_record import HistoryRecord
-from models.ingredient import Ingredient
-from models.recipe import Recipe
-from models.calories import Calories
+
 
 app = FastAPI()
 
