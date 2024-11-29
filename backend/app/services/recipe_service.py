@@ -12,35 +12,20 @@ from models.recipe import Recipe
 logger = Logger(__name__)
 
 
-async def process_photo(file):
-    """Обрабатывает изображение и извлекает рецепт блюда через Ollama.
+def encode_image(image_data: bytes) -> str:
+    """Кодирует изображение в base64."""
+    return base64.b64encode(image_data).decode("utf-8")
 
-    Args:
-        file (str): Путь к изображению блюда.
-
-    Returns:
-        Recipe: Объект рецепта.
-    """
-
-    encoded_photo = base64.b64encode(file).decode("utf-8")
+async def process_photo(file: bytes) -> Recipe:
+    """Обрабатывает изображение и извлекает рецепт."""
+    encoded_photo = encode_image(file)
 
     with open(config.PROMPTS_PATH.PHOTO.value, "r", encoding="utf-8") as f:
         prompt = f.read()
 
-    response_text = await fetch_recipe_by_photo(prompt, encoded_photo)
+    response_text = await fetch_recipe(prompt, encoded_photo)
 
-    
-    with open(config.translating_prompts_path, "r", encoding="utf-8") as f:
-        translating_prompt_template = f.read()
-    translating_prompt = translating_prompt_template.format(recipe=response_text)
-    translated_recipe = await fetch_recipe(translating_prompt)
-    
-    with open(config.formatting_prompts_path, "r", encoding="utf-8") as f:
-        formatting_prompt_template = f.read()
-    formatting_prompt = formatting_prompt_template.format(recipe=translated_recipe)
-    formatted_recipe = await fetch_recipe(formatting_prompt)
-    
-    return parse_recipe_response(formatted_recipe)
+    return parse_recipe_response(response_text)
 
 
 
