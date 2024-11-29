@@ -5,12 +5,15 @@ from typing import Set
 
 import aiohttp
 from PIL import Image
+from openai import OpenAI
+
 
 import config
 from models.ingredient import Ingredient
 from models.recipe import Recipe
 
 logger = Logger(__name__)
+client = OpenAI(api_key=config.OPENAI_API_KEY)
 
 
 def encode_image(image_data: bytes) -> str:
@@ -94,22 +97,34 @@ async def find_recipes_by_ingredients(ingredients: Set[str]) -> list[Recipe]:
     return matched_recipes
 
 
-async def fetch_recipe(prompt: str) -> str:
-    """Отправляет запрос на Ollama для получения текста рецепта.
-
-    Args:
-        prompt (str): Сгенерированный текст запроса.
-
-    Returns:
-        str: Ответ от Ollama из ключа response.
-    """
-    async with aiohttp.ClientSession() as session:
-        async with session.post(
-            config.OLLAMA_URL,
-            json={"model": config.MODEL_LLAMA, "prompt": prompt, "stream": False},
-        ) as response:
-            result = await response.json()
-            return result["response"]
+async def fetch_recipe(prompt: str, encoded_image: str = None) -> str:
+    """Отправляет запрос в GPT API для получения ответа."""
+    try:
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": prompt,
+                        },
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:image/jpeg;base64,{encoded_image}"
+                            },
+                        },
+                    ],
+                }
+            ],
+            max_tokens=300,
+        )
+        return response.choices[0].message.content
+    except Exception as e:
+        logger.error(f"Error fetching recipe: {e}")
+        raise
 
 
 async def fetch_recipe_by_photo(prompt: str, photo: str) -> str:
