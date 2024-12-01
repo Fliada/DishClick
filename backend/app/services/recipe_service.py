@@ -1,16 +1,15 @@
 import base64
+import io
 import json
 from logging import Logger
 from typing import Set
 
 import aiohttp
-from PIL import Image
-from openai import OpenAI
-
-
 import config
 from models.ingredient import Ingredient
 from models.recipe import Recipe
+from openai import OpenAI
+from PIL import Image
 
 logger = Logger(__name__)
 client = OpenAI(api_key=config.OPENAI_API_KEY)
@@ -20,6 +19,7 @@ def encode_image(image_data: bytes) -> str:
     """Кодирует изображение в base64."""
     return base64.b64encode(image_data).decode("utf-8")
 
+
 def resize_image(image_data: bytes, max_size: int = 500) -> bytes:
     """Изменяет размер изображения."""
     image = Image.open(io.BytesIO(image_data))
@@ -27,6 +27,7 @@ def resize_image(image_data: bytes, max_size: int = 500) -> bytes:
     byte_array = io.BytesIO()
     image.save(byte_array, format="JPEG", quality=95)
     return byte_array.getvalue()
+
 
 async def process_photo(file: bytes) -> Recipe:
     """Обрабатывает изображение и извлекает рецепт."""
@@ -39,6 +40,9 @@ async def process_photo(file: bytes) -> Recipe:
 
     return parse_recipe_response(response_text)
 
+
+async def fetch_recipe(prompt: str) -> str:
+    pass
 
 
 async def get_recipe_by_name(dish_name: str) -> Recipe:
@@ -60,7 +64,7 @@ async def get_recipe_by_name(dish_name: str) -> Recipe:
         formatting_prompt_template = f.read()
 
     formatting_prompt = formatting_prompt_template.format(recipe=recipe_text)
-    
+
     for i in range(2):
         formatted_recipe = await fetch_recipe(formatting_prompt)
         if formatted_recipe is not None:
@@ -125,6 +129,7 @@ async def fetch_recipe_by_photo(prompt: str, encoded_image: str = None) -> str:
     except Exception as e:
         logger.error(f"Error fetching recipe: {e}")
         raise
+
 
 def parse_recipe_response(response: str) -> Recipe:
     """Парсит JSON или текстовый ответ в объект Recipe."""
