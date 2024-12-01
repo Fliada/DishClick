@@ -134,33 +134,15 @@ async def fetch_recipe_by_photo(prompt: str, encoded_image: str = None) -> str:
 
 def parse_recipe_response(response: str) -> Recipe:
     """Парсит JSON или текстовый ответ в объект Recipe."""
-    try:
-        response_data = json.loads(response)
-        ingredients = [
-            Ingredient(name=item["name"], count=item.get("count"))
-            for item in response_data["ingredients"]
-        ]
+    response_data = json.loads(response)
+    ingredients = [
+        Ingredient(name=item["name"], count=item.get("count"))
+        for item in response_data["ingredients"]
+    ]
 
-        return Recipe(
-            dishName=response_data["dishName"],
-            cook_time=response_data.get("cook_time", ""),
-            ingredients=ingredients,
-            recipe=response_data["recipe"],
-        )
-    except json.JSONDecodeError:
-        # Если ответ в текстовом формате
-        lines = response.split("\n")
-        dish_name = lines[0].strip() if lines else "Неизвестное блюдо"
-        ingredients = [
-            Ingredient(name=line.strip(), count=None)
-            for line in lines
-            if "–" in line or "-" in line
-        ]
-        recipe_steps = [step.strip() for step in lines if step.startswith("1.")]
-
-        return Recipe(
-            dishName=dish_name,
-            cook_time="",
-            ingredients=ingredients,
-            recipe=recipe_steps,
-        )
+    return Recipe(
+        dishName=response_data["dishName"],
+        cook_time=response_data.get("cook_time", ""),
+        ingredients=ingredients,
+        recipe=response_data["recipe"],
+    )
