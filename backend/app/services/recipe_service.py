@@ -31,7 +31,8 @@ def resize_image(image_data: bytes, max_size: int = 500) -> bytes:
 
 async def process_photo(file: bytes) -> Recipe:
     """Обрабатывает изображение и извлекает рецепт."""
-    encoded_photo = encode_image(file)
+    resized_image = resize_image(file)
+    encoded_photo = encode_image(resized_image)
 
     with open(config.PROMPTS_PATH.PHOTO.value, "r", encoding="utf-8") as f:
         prompt = f.read()
@@ -105,7 +106,7 @@ async def fetch_recipe_by_photo(prompt: str, encoded_image: str = None) -> str:
     """Отправляет запрос в GPT API для получения ответа."""
     try:
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=config.OPENAI_MODEL,
             messages=[
                 {
                     "role": "user",
@@ -142,7 +143,7 @@ def parse_recipe_response(response: str) -> Recipe:
 
         return Recipe(
             dishName=response_data["dishName"],
-            cook_time=response_data.get("cook_time", "Не указано"),
+            cook_time=response_data.get("cook_time", ""),
             ingredients=ingredients,
             recipe=response_data["recipe"],
         )
@@ -159,7 +160,7 @@ def parse_recipe_response(response: str) -> Recipe:
 
         return Recipe(
             dishName=dish_name,
-            cook_time="Не указано",
+            cook_time="",
             ingredients=ingredients,
             recipe=recipe_steps,
         )

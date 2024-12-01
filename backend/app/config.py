@@ -6,10 +6,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-OLLAMA_URL = getenv("OLLAMA_URL")
-MODEL_LLAMA = getenv("MODEL_LLAMA")
-MODEL_LLAVA = getenv("MODEL_LLAVA")
 OPENAI_API_KEY = getenv("OPENAI_API_KEY")
+OPENAI_MODEL = getenv("OPENAI_MODEL")
 
 prompts_path = Path("/backend/app/prompts/generate")
 formatting_prompts_path = prompts_path.parent / "formatting.txt"
