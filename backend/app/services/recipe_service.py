@@ -45,12 +45,7 @@ async def fetch_recipe_by_name(prompt: str) -> str:
     try:
         response = client.chat.completions.create(
             model=config.OPENAI_MODEL,
-            messages=[
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
+            messages=[{"role": "user", "content": prompt}],
             max_tokens=500,
         )
         return response.choices[0].message.content
@@ -77,32 +72,38 @@ async def get_recipe_by_name(dish_name: str) -> Recipe:
     return parse_recipe_response(recipe_text)
 
 
-async def find_recipes_by_ingredients(ingredients: Set[str]) -> list[Recipe]:
-    """Поиск рецептов по заданным ингредиентам через Ollama.
+async def fetch_recipe_by_ingridients(prompt: str) -> str:
+    """Отправляет запрос для получения рецепта по ингредиентам."""
+    try:
+        response = client.chat.completions.create(
+            model=config.OPENAI_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=500,
+        )
+        return response.choices[0].message.content
+    except Exception as e:
+        logger.error(f"Error fetching recipes by ingredients: {e}")
+        raise
+
+
+async def find_recipes_by_ingredients(ingredients: Set[str]) -> Recipe:
+    """Поиск рецептов на основе списка ингредиентов.
 
     Args:
-        ingredients (Set[str]): Перечень ингредиентов для поиска.
+        ingredients (Set[str]): Список доступных ингредиентов.
 
     Returns:
-        list[Recipe]: Список найденных рецептов.
+        Recipe: Рецепт блюда в формате JSON.
     """
-    prompt_template = config.PROMPTS_PATH.INGREDIENTS.value
-    matched_recipes = []
-
     with open(config.PROMPTS_PATH.INGREDIENTS.value, "r", encoding="utf-8") as f:
         prompt_template = f.read()
 
-    prompt = prompt_template.format(ingredients=", ".join(ingredients))
+    ingredients_list = ", ".join(ingredients)
+    prompt = prompt_template.format(ingredients_list=ingredients_list)
 
-    response_text = await fetch_recipe(prompt)
-    recipes_data = response_text.split("\n")
+    recipe_text = await fetch_recipe_by_ingridients(prompt)
 
-    for recipe_data in recipes_data:
-        recipe = parse_recipe_response(recipe_data)
-        if recipe:
-            matched_recipes.append(recipe)
-
-    return matched_recipes
+    return parse_recipe_response(recipe_text)
 
 
 async def fetch_recipe_by_photo(prompt: str, encoded_image: str = None) -> str:

@@ -37,5 +37,5 @@ async def get_recipe_by_photo(file: UploadFile = File(...)):
 @router.post("/recipe_by_ingredients")
 async def get_recipes_by_ingredients(request: by_ingredients_Dto):
     ingredients_set = set(request.ingredients)
-    matched_recipes = find_recipes_by_ingredients(ingredients_set)
+    matched_recipes = await find_recipes_by_ingredients(ingredients_set)
     return matched_recipes
