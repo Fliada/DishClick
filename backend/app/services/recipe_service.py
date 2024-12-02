@@ -41,8 +41,22 @@ async def process_photo(file: bytes) -> Recipe:
     return parse_recipe_response(response_text)
 
 
-async def fetch_recipe(prompt: str) -> str:
-    pass
+async def fetch_recipe_by_name(prompt: str) -> str:
+    try:
+        response = client.chat.completions.create(
+            model=config.OPENAI_MODEL,
+            messages=[
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+            max_tokens=500,
+        )
+        return response.choices[0].message.content
+    except Exception as e:
+        logger.error(f"Error fetching recipe by name: {e}")
+        raise
 
 
 async def get_recipe_by_name(dish_name: str) -> Recipe:
@@ -56,21 +70,11 @@ async def get_recipe_by_name(dish_name: str) -> Recipe:
     """
     with open(config.PROMPTS_PATH.NAME.value, "r", encoding="utf-8") as f:
         prompt_template = f.read()
-
     prompt = prompt_template.format(dish_name=dish_name)
-    recipe_text = await fetch_recipe(prompt)
 
-    with open(config.formatting_prompts_path, "r", encoding="utf-8") as f:
-        formatting_prompt_template = f.read()
+    recipe_text = await fetch_recipe_by_name(prompt)
 
-    formatting_prompt = formatting_prompt_template.format(recipe=recipe_text)
-
-    for i in range(2):
-        formatted_recipe = await fetch_recipe(formatting_prompt)
-        if formatted_recipe is not None:
-            break
-
-    return parse_recipe_response(formatted_recipe)
+    return parse_recipe_response(recipe_text)
 
 
 async def find_recipes_by_ingredients(ingredients: Set[str]) -> list[Recipe]:
