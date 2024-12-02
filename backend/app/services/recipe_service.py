@@ -38,7 +38,6 @@ async def process_photo(file: bytes) -> Recipe:
         prompt = f.read()
 
     response_text = await fetch_recipe_by_photo(prompt, encoded_photo)
-
     return parse_recipe_response(response_text)
 
 
@@ -124,7 +123,7 @@ async def fetch_recipe_by_photo(prompt: str, encoded_image: str = None) -> str:
                     ],
                 }
             ],
-            max_tokens=300,
+            max_tokens=500,
         )
         return response.choices[0].message.content
     except Exception as e:
