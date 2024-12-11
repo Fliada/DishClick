@@ -54,7 +54,9 @@ async def fetch_recipe_by_name(prompt: str) -> str:
         raise
 
 
-async def get_recipe_by_name(dish_name: str) -> Recipe:
+async def get_recipe_by_name(
+    dish_name: str, comment: str = "", servings: int = 1
+) -> Recipe:
     """Получить рецепт по названию блюда с форматированием.
 
     Args:
@@ -65,7 +67,10 @@ async def get_recipe_by_name(dish_name: str) -> Recipe:
     """
     with open(config.PROMPTS_PATH.NAME.value, "r", encoding="utf-8") as f:
         prompt_template = f.read()
-    prompt = prompt_template.format(dish_name=dish_name)
+
+    prompt = prompt_template.format(
+        dish_name=dish_name, comment=comment, servings=servings
+    )
 
     recipe_text = await fetch_recipe_by_name(prompt)
 
@@ -86,23 +91,31 @@ async def fetch_recipe_by_ingridients(prompt: str) -> str:
         raise
 
 
-async def find_recipes_by_ingredients(ingredients: Set[str]) -> Recipe:
-    """Поиск рецептов на основе списка ингредиентов.
+async def find_recipes_by_ingredients(
+    ingredients: Set[str], comment: str = "", servings: int = 1
+) -> Recipe:
+    """Поиск рецептов на основе списка ингредиентов, комментариев и количества персон.
 
     Args:
         ingredients (Set[str]): Список доступных ингредиентов.
+        comment (str): Комментарий от пользователя.
+        servings (int): Количество персон.
 
     Returns:
         Recipe: Рецепт блюда в формате JSON.
     """
     with open(config.PROMPTS_PATH.INGREDIENTS.value, "r", encoding="utf-8") as f:
         prompt_template = f.read()
-
     ingredients_list = ", ".join(ingredients)
-    prompt = prompt_template.format(ingredients_list=ingredients_list)
+    prompt = prompt_template.format(
+        ingredients_list=ingredients_list, comment=comment, servings=servings
+    )
 
     recipe_text = await fetch_recipe_by_ingridients(prompt)
-
+    print(f"Dish name: {ingredients}")
+    print(f"Comment: {comment}")
+    print(f"Servings: {servings}")
+    print(f"Final prompt: {prompt}")
     return parse_recipe_response(recipe_text)
 
 
