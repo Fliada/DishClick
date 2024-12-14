@@ -1,3 +1,4 @@
+from models.by_name_Dto import by_name_Dto
 from fastapi import APIRouter, File, UploadFile
 from models.by_ingredients_Dto import by_ingredients_Dto
 from services.recipe_service import (find_recipes_by_ingredients,
@@ -6,10 +7,12 @@ from services.recipe_service import (find_recipes_by_ingredients,
 router = APIRouter()
 
 
-@router.get("/recipe_by_name")
-async def get_recipe_by_name_route(
-    dish_name: str, comment: str = "", servings: int = 1
-):
+@router.post("/recipe_by_name")
+async def get_recipe_by_name_route( request: by_name_Dto): 
+    dish_name = request.dish_name
+    comment = request.comment
+    servings = request.servings
+
     result = await get_recipe_by_name(dish_name, comment, servings)
     return result
 
