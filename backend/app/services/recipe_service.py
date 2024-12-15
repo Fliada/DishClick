@@ -2,7 +2,12 @@ import base64
 import io
 import json
 from logging import Logger
-from typing import Set
+from typing import Set, List
+from collections import defaultdict
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func
+from sqlalchemy import Table
+from sqlalchemy.orm import sessionmaker
 
 import aiohttp
 import config
@@ -150,3 +155,95 @@ def parse_recipe_response(response: str) -> Recipe:
         ingredients=ingredients,
         recipe=response_data["recipe"],
     )
+
+
+class RecipeService:
+    def __init__(self, session_factory, recipe_table, link_new_table, recipe_ingredients_table, ingredient_table):
+        self.session_factory = session_factory
+        self.recipe_table = recipe_table
+        self.link_new_table = link_new_table
+        self.recipe_ingredients_table = recipe_ingredients_table
+        self.ingredient_table = ingredient_table
+
+    async def get_recipe_photo_by_name(self, name_dish: str):
+        async with self.session_factory() as session:
+            query = (
+                select(self.recipe_table.c.name_dish, self.link_new_table.c.photo)
+                .join(self.link_new_table, self.recipe_table.c.id == self.link_new_table.c.id)
+                .where(self.recipe_table.c.name_dish == name_dish)
+            )
+            result = await session.execute(query)
+            return result.fetchone()
+
+    async def get_random_recipes(self, limit: int):
+        async with self.session_factory() as session:
+            # Использование оператора || для объединения строк в SQLite
+            query = (
+                select(
+                    self.recipe_table.c.name_dish,
+                    self.recipe_table.c.manual,
+                    self.link_new_table.c.photo,
+                    func.group_concat(
+                        self.ingredient_table.c.name_ingr
+                        + ' (' + self.recipe_ingredients_table.c.count + ')',
+                        ', '
+                    ).label('ingredients')
+                )
+                .join(self.link_new_table, self.recipe_table.c.id == self.link_new_table.c.id)
+                .join(self.recipe_ingredients_table,
+                      self.recipe_table.c.id == self.recipe_ingredients_table.c.recipe_id)
+                .join(self.ingredient_table, self.recipe_ingredients_table.c.ingr_id == self.ingredient_table.c.id)
+                .where(self.link_new_table.c.photo.like("%eda.ru%"))
+                .group_by(self.recipe_table.c.id, self.recipe_table.c.name_dish, self.recipe_table.c.manual,
+                          self.link_new_table.c.photo)
+                .order_by(func.random())
+                .limit(limit)
+            )
+
+            # Выполнение запроса
+            result = await session.execute(query)
+            recipes_data = result.fetchall()
+
+            # Группируем ингредиенты по рецепту
+            grouped_recipes = defaultdict(lambda: {'ingredients': []})
+            for recipe in recipes_data:
+                recipe_name = recipe[0]
+                manual = recipe[1]
+                photo = recipe[2]
+                ingredients = recipe[3]
+
+                # Группируем данные по имени рецепта
+                grouped_recipes[recipe_name]['name_dish'] = recipe_name
+                grouped_recipes[recipe_name]['recipe'] = self.format_manual(manual)
+                grouped_recipes[recipe_name]['photo'] = photo
+                # Разделяем ингредиенты и их количество
+                grouped_recipes[recipe_name]['ingredients'] = [
+                    {"ingredient": ingredient.split(" (")[0], "count": ingredient.split(" (")[1][:-1]}
+                    for ingredient in ingredients.split(", ")
+                ]
+
+            # Формируем список рецептов с ингредиентами
+            return [
+                {
+                    "name_dish": recipe_data['name_dish'],
+                    "recipe": recipe_data['recipe'],
+                    "photo": recipe_data['photo'],
+                    "ingredients": recipe_data['ingredients']
+                }
+                for recipe_data in grouped_recipes.values()
+            ]
+
+    @staticmethod
+    def format_manual(manual: str) -> List[str]:
+        """
+        Форматирует текст рецепта в список шагов.
+        """
+        steps = [step.strip() for step in manual.split("\n") if step.strip()]
+        return [f"{i + 1}. {step}" for i, step in enumerate(steps)]
+
+    @staticmethod
+    def format_ingredient(count: str, ingredient: str) -> str:
+        """
+        Форматирует ингредиент в строку вида "мука 200 г".
+        """
+        return f"{ingredient} {count}"
