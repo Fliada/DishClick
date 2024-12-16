@@ -2,5 +2,5 @@ from pydantic import BaseModel
 
 
 class IngredientResponse(BaseModel):
-    ingredient: str
+    name: str
     count: str

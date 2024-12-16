@@ -2,5 +2,5 @@ from pydantic import BaseModel
 
 
 class RecipePhotoResponse(BaseModel):
-    name_dish: str
+    dish_name: str
     photo: str

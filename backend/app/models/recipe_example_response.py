@@ -5,7 +5,7 @@ from models.ingredients_response import IngredientResponse
 
 
 class RecipeResponse(BaseModel):
-    name_dish: str
+    dishName: str
     recipe: List[str]
     ingredients: List[IngredientResponse]
     photo: str

@@ -218,14 +218,14 @@ class RecipeService:
                 grouped_recipes[recipe_name]['photo'] = photo
                 # Разделяем ингредиенты и их количество
                 grouped_recipes[recipe_name]['ingredients'] = [
-                    {"ingredient": ingredient.split(" (")[0], "count": ingredient.split(" (")[1][:-1]}
+                    {"name": ingredient.split(" (")[0], "count": ingredient.split(" (")[1][:-1]}
                     for ingredient in ingredients.split(", ")
                 ]
 
             # Формируем список рецептов с ингредиентами
             return [
                 {
-                    "name_dish": recipe_data['name_dish'],
+                    "dishName": recipe_data['name_dish'],
                     "recipe": recipe_data['recipe'],
                     "photo": recipe_data['photo'],
                     "ingredients": recipe_data['ingredients']
@@ -242,8 +242,8 @@ class RecipeService:
         return [f"{i + 1}. {step}" for i, step in enumerate(steps)]
 
     @staticmethod
-    def format_ingredient(count: str, ingredient: str) -> str:
+    def format_ingredient(count: str, name: str) -> str:
         """
         Форматирует ингредиент в строку вида "мука 200 г".
         """
-        return f"{ingredient} {count}"
+        return f"{name} {count}"
