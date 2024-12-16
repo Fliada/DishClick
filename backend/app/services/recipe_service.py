@@ -34,7 +34,7 @@ def resize_image(image_data: bytes, max_size: int = 500) -> bytes:
     return byte_array.getvalue()
 
 
-async def process_photo(file: bytes) -> Recipe:
+async def process_photo(file: bytes, filepath: str) -> Recipe:
     """Обрабатывает изображение и извлекает рецепт."""
     resized_image = resize_image(file)
     encoded_photo = encode_image(resized_image)
@@ -43,7 +43,7 @@ async def process_photo(file: bytes) -> Recipe:
         prompt = f.read()
 
     response_text = await fetch_recipe_by_photo(prompt, encoded_photo)
-    return parse_recipe_response(response_text)
+    return parse_recipe_response(response_text, filepath)
 
 
 async def fetch_recipe_by_name(prompt: str) -> str:
@@ -60,7 +60,7 @@ async def fetch_recipe_by_name(prompt: str) -> str:
 
 
 async def get_recipe_by_name(
-    dish_name: str, comment: str = "", servings: int = 1
+    dish_name: str, comment: str = "", servings: int = 1, filepath = None
 ) -> Recipe:
     """Получить рецепт по названию блюда с форматированием.
 
@@ -79,7 +79,7 @@ async def get_recipe_by_name(
 
     recipe_text = await fetch_recipe_by_name(prompt)
 
-    return parse_recipe_response(recipe_text)
+    return parse_recipe_response(recipe_text, filepath)
 
 
 async def fetch_recipe_by_ingridients(prompt: str) -> str:
@@ -97,7 +97,7 @@ async def fetch_recipe_by_ingridients(prompt: str) -> str:
 
 
 async def find_recipes_by_ingredients(
-    ingredients: Set[str], comment: str = "", servings: int = 1
+    ingredients: Set[str], comment: str = "", servings: int = 1, filepath = None
 ) -> Recipe:
     """Поиск рецептов на основе списка ингредиентов, комментариев и количества персон.
 
@@ -121,7 +121,7 @@ async def find_recipes_by_ingredients(
     print(f"Comment: {comment}")
     print(f"Servings: {servings}")
     print(f"Final prompt: {prompt}")
-    return parse_recipe_response(recipe_text)
+    return parse_recipe_response(recipe_text, filepath)
 
 
 async def fetch_recipe_by_photo(prompt: str, encoded_image: str = None) -> str:
@@ -154,7 +154,7 @@ async def fetch_recipe_by_photo(prompt: str, encoded_image: str = None) -> str:
         raise
 
 
-def parse_recipe_response(response: str) -> Recipe:
+def parse_recipe_response(response: str, filepath: str) -> Recipe:
     """Парсит JSON или текстовый ответ в объект Recipe."""
     response_data = json.loads(response)
     ingredients = [
@@ -164,6 +164,7 @@ def parse_recipe_response(response: str) -> Recipe:
 
     return Recipe(
         dishName=response_data["dishName"],
+        imageUrl=filepath,
         cook_time=response_data.get("cook_time", ""),
         ingredients=ingredients,
         recipe=response_data["recipe"],
