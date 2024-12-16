@@ -16,10 +16,13 @@ router = APIRouter()
 
 
 
-@router.get("/recipe_by_name")
-async def get_recipe_by_name_route(dish_name: str):
-    # Вызов сервиса для поиска по названию блюда
-    result = await get_recipe_by_name(dish_name)
+@router.post("/recipe_by_name")
+async def get_recipe_by_name_route( request: by_name_Dto): 
+    dish_name = request.dish_name
+    comment = request.comment
+    servings = request.servings
+
+    result = await get_recipe_by_name(dish_name, comment, servings)
     return result
 
 
@@ -27,7 +30,7 @@ async def get_recipe_by_name_route(dish_name: str):
 async def get_recipe_by_photo(file: UploadFile = File(...)):
     # Вызов сервиса для обработки фото
     file_bytes = await file.read()
-    
+
     result = await process_photo(file_bytes)
     return result
 
@@ -35,7 +38,12 @@ async def get_recipe_by_photo(file: UploadFile = File(...)):
 @router.post("/recipe_by_ingredients")
 async def get_recipes_by_ingredients(request: by_ingredients_Dto):
     ingredients_set = set(request.ingredients)
-    matched_recipes = await find_recipes_by_ingredients(ingredients_set)
+    comment = request.comment
+    servings = request.servings
+
+    matched_recipes = await find_recipes_by_ingredients(
+        ingredients_set, comment, servings
+    )
     return matched_recipes
 
 
