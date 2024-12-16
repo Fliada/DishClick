@@ -6,3 +6,6 @@ python-multipart==0.0.17
 openai==1.55.3
 pillow==11.0.0
 python-dotenv==1.0.1
+sqlalchemy
+aiosqlite
+minio
