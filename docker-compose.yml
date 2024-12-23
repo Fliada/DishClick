@@ -5,6 +5,11 @@ services:
       context: ./backend
     volumes:
       - ./backend/app:/app
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - RABBIT_URL=amqp://rabbitmq:5672
+    depends_on:
+      - rabbitmq
     networks:
       - my_network
 
@@ -13,8 +18,48 @@ services:
       context: ./backend
     volumes:
       - ./backend/app:/app
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - RABBIT_URL=amqp://guest:guest@rabbitmq:5672
+    depends_on:
+      - rabbitmq
     networks:
       - my_network
+
+  model_service:
+    build: 
+      context: model_service
+    volumes:
+      - ./model_service/app:/app
+    ports:
+      - "81:81"
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - RABBIT_URL=amqp://guest:guest@rabbitmq:5672
+    depends_on:
+      - rabbitmq
+    networks:
+      - my_network
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6389:6379"
+    networks:
+      - my_network
+  
+  rabbitmq:
+    image: "rabbitmq:3-management"
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - my_network
+    healthcheck:
+      test: ["CMD", "rabbitmqctl", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   nginx:
     image: nginx:latest
