@@ -3,7 +3,7 @@ import aioredis
 import asyncio
 import json
 import logging 
-# from openai import OpenAI
+from openai import OpenAI
 from PIL import Image
 
 import config

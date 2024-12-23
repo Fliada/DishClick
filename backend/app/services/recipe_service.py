@@ -6,9 +6,6 @@ from typing import Set, List
 from collections import defaultdict
 
 import asyncio
-import aiohttp
-import aio_pika
-import aioredis
 from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
