@@ -10,81 +10,81 @@ import config
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s', datefmt='%H:%M:%S')
 logger = logging.Logger(__name__)
-# client = OpenAI(api_key=config.OPENAI_API_KEY)
+client = OpenAI(api_key=config.OPENAI_API_KEY)
 redis = aioredis.from_url(config.REDIS_URL)
 rabbit = config.RABBIT_URL
 logger.warning(rabbit)
 
 
 async def fetch_recipe_by_name(prompt: str) -> str:
+    """Отправляет запрос в ChatGPT для получения рецепта по названию."""
     try:
-        # response = client.chat.completions.create(
-        #     model=config.OPENAI_MODEL,
-        #     messages=[{"role": "user", "content": prompt}],
-        #     max_tokens=500,
-        # )
+        response = client.chat.completions.create(
+            model=config.OPENAI_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=500,
+        )
         logger.warning("Success fetching recipe by name")
-        # return response.choices[0].message.content
-        return "success"
+        return response.choices[0].message.content
     except Exception as e:
         logger.error(f"Error fetching recipe by name: {e}")
         raise
     
     
 async def fetch_recipe_by_ingridients(prompt: str) -> str:
-    """Отправляет запрос для получения рецепта по ингредиентам."""
+    """Отправляет запрос в ChatGPT для получения рецепта по ингредиентам."""
     try:
-        # response = client.chat.completions.create(
-        #     model=config.OPENAI_MODEL,
-        #     messages=[{"role": "user", "content": prompt}],
-        #     max_tokens=500,
-        # )
+        response = client.chat.completions.create(
+            model=config.OPENAI_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=500,
+        )
         logger.warning("Success fetching recipes by ingredients")
-        # return response.choices[0].message.content
-        return "success"
+        return response.choices[0].message.content
     except Exception as e:
         logger.error(f"Error fetching recipes by ingredients: {e}")
         raise
     
 
 async def fetch_recipe_by_photo(prompt: str, encoded_image: str = None) -> str:
-    """Отправляет запрос в GPT API для получения ответа."""
+    """Отправляет запрос в ChatGPT для получения рецепта по фото."""
     try:
-        # response = client.chat.completions.create(
-        #     model=config.OPENAI_MODEL,
-        #     messages=[
-        #         {
-        #             "role": "user",
-        #             "content": [
-        #                 {
-        #                     "type": "text",
-        #                     "text": prompt,
-        #                 },
-        #                 {
-        #                     "type": "image_url",
-        #                     "image_url": {
-        #                         "url": f"data:image/jpeg;base64,{encoded_image}"
-        #                     },
-        #                 },
-        #             ],
-        #         }
-        #     ],
-        #     max_tokens=500,
-        # )
+        response = client.chat.completions.create(
+            model=config.OPENAI_MODEL,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": prompt,
+                        },
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:image/jpeg;base64,{encoded_image}"
+                            },
+                        },
+                    ],
+                }
+            ],
+            max_tokens=500,
+        )
         logger.warning(f"Success fetching recipe")
-        # return response.choices[0].message.content
-        return "success"
+        return response.choices[0].message.content
     except Exception as e:
         logger.error(f"Error fetching recipe: {e}")
         raise
     
     
 async def save_response_to_redis(key, response):
+    """Сохраняет ответ модели в кжш по ключу."""
     await redis.set(key, response)
     logger.warning(f"Response saved to Redis: {response}")
     
     
 async def on_message(message: aio_pika.IncomingMessage, channel: aio_pika.Channel):
+    """Обрабатывает входящие сообщения из очереди."""
     async with message.process():
         data = json.loads(message.body)  # Получаем данные из сообщения
         request_type = data.get("request_type")
