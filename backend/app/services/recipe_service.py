@@ -4,20 +4,20 @@ import json
 from logging import Logger
 from typing import Set, List
 from collections import defaultdict
+
+import asyncio
+from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy import Table
 from sqlalchemy.orm import sessionmaker
 
-import aiohttp
 import config
 from models.ingredient import Ingredient
 from models.recipe import Recipe
-from openai import OpenAI
-from PIL import Image
+from .queue_service import send_message, fetch_recipe_from_cache
 
 logger = Logger(__name__)
-client = OpenAI(api_key=config.OPENAI_API_KEY)
 
 
 def encode_image(image_data: bytes) -> str:
@@ -36,27 +36,21 @@ def resize_image(image_data: bytes, max_size: int = 500) -> bytes:
 
 async def process_photo(file: bytes) -> Recipe:
     """Обрабатывает изображение и извлекает рецепт."""
+    _request_type = "by_photo"
     resized_image = resize_image(file)
     encoded_photo = encode_image(resized_image)
 
     with open(config.PROMPTS_PATH.PHOTO.value, "r", encoding="utf-8") as f:
         prompt = f.read()
 
-    response_text = await fetch_recipe_by_photo(prompt, encoded_photo)
-    return parse_recipe_response(response_text)
-
-
-async def fetch_recipe_by_name(prompt: str) -> str:
+    await send_message(_request_type, prompt, encoded_photo)
+    await asyncio.sleep(3)
+    response_text = await fetch_recipe_from_cache(_request_type, encoded_photo)
+    # response_text = await fetch_recipe_by_photo(prompt, encoded_photo)
     try:
-        response = client.chat.completions.create(
-            model=config.OPENAI_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=500,
-        )
-        return response.choices[0].message.content
-    except Exception as e:
-        logger.error(f"Error fetching recipe by name: {e}")
-        raise
+        return parse_recipe_response(response_text)
+    except:
+        return None
 
 
 async def get_recipe_by_name(
@@ -70,6 +64,7 @@ async def get_recipe_by_name(
     Returns:
         Recipe: Форматированный рецепт.
     """
+    _request_type = "by_name"
     with open(config.PROMPTS_PATH.NAME.value, "r", encoding="utf-8") as f:
         prompt_template = f.read()
 
@@ -77,23 +72,17 @@ async def get_recipe_by_name(
         dish_name=dish_name, comment=comment, servings=servings
     )
 
-    recipe_text = await fetch_recipe_by_name(prompt)
-
-    return parse_recipe_response(recipe_text)
-
-
-async def fetch_recipe_by_ingridients(prompt: str) -> str:
-    """Отправляет запрос для получения рецепта по ингредиентам."""
+    await send_message(_request_type, prompt)
+    await asyncio.sleep(3)
+    recipe_text = await fetch_recipe_from_cache(_request_type, prompt)
+    
+    # recipe_text = await fetch_recipe_by_name(prompt)
     try:
-        response = client.chat.completions.create(
-            model=config.OPENAI_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=500,
-        )
-        return response.choices[0].message.content
-    except Exception as e:
-        logger.error(f"Error fetching recipes by ingredients: {e}")
-        raise
+        return parse_recipe_response(recipe_text)
+    except: 
+        return None
+
+
 
 
 async def find_recipes_by_ingredients(
@@ -109,6 +98,7 @@ async def find_recipes_by_ingredients(
     Returns:
         Recipe: Рецепт блюда в формате JSON.
     """
+    _request_type = "by_ingridients"
     with open(config.PROMPTS_PATH.INGREDIENTS.value, "r", encoding="utf-8") as f:
         prompt_template = f.read()
     ingredients_list = ", ".join(ingredients)
@@ -116,42 +106,22 @@ async def find_recipes_by_ingredients(
         ingredients_list=ingredients_list, comment=comment, servings=servings
     )
 
-    recipe_text = await fetch_recipe_by_ingridients(prompt)
+    await send_message(_request_type, prompt)
+    await asyncio.sleep(3)
+    recipe_text = await fetch_recipe_from_cache(_request_type, prompt)
+    
+    # recipe_text = await fetch_recipe_by_ingridients(prompt)
     print(f"Dish name: {ingredients}")
     print(f"Comment: {comment}")
     print(f"Servings: {servings}")
     print(f"Final prompt: {prompt}")
-    return parse_recipe_response(recipe_text)
-
-
-async def fetch_recipe_by_photo(prompt: str, encoded_image: str = None) -> str:
-    """Отправляет запрос в GPT API для получения ответа."""
+    
     try:
-        response = client.chat.completions.create(
-            model=config.OPENAI_MODEL,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": prompt,
-                        },
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": f"data:image/jpeg;base64,{encoded_image}"
-                            },
-                        },
-                    ],
-                }
-            ],
-            max_tokens=500,
-        )
-        return response.choices[0].message.content
-    except Exception as e:
-        logger.error(f"Error fetching recipe: {e}")
-        raise
+        return parse_recipe_response(recipe_text)
+    except:
+        return None
+
+
 
 
 def parse_recipe_response(response: str) -> Recipe:

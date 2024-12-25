@@ -1,0 +1,5 @@
+aio_pika==9.5.*
+aioredis>=2.0.*
+openai==1.55.3
+pillow==11.0.0
+python-dotenv==1.0.1
