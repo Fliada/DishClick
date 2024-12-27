@@ -1,3 +1,5 @@
+import io
+import uuid
 from fastapi import APIRouter, File, UploadFile, Depends, HTTPException, Query
 from db.database import async_session_factory
 from db.models import Recipe, LinkNew, RecipeIngredients, Ingredient
@@ -12,10 +14,13 @@ from services.recipe_service import (
 )
 from services.recipe_service import RecipeService
 from typing import List
+
+from core.minio_client import minio_client
+from app.config import BUCKET_NAME, MINIO_HOST
+
+
 recipe_service = RecipeService(async_session_factory, Recipe, LinkNew, RecipeIngredients, Ingredient)
 router = APIRouter()
-
-
 
 
 @router.post("/recipe_by_name")
@@ -30,10 +35,27 @@ async def get_recipe_by_name_route( request: by_name_Dto):
 
 @router.post("/recipe_by_photo")
 async def get_recipe_by_photo(file: UploadFile = File(...)):
-    # Вызов сервиса для обработки фото
+    file_extension = file.filename.split(".")[-1] if "." in file.filename else "jpeg"
+    random_filename = f"{uuid.uuid4()}.{file_extension}"
+
+    # Считывание данных изображения в память
     file_bytes = await file.read()
 
-    result = await process_photo(file_bytes)
+    # Загрузка файла в MinIO
+    minio_client.put_object(
+        bucket_name=BUCKET_NAME,
+        object_name=random_filename,
+        data=io.BytesIO(file_bytes),  # Передаем данные из памяти
+        length=len(file_bytes),
+        part_size=10 * 1024 * 1024,  # Размер частей, используемых при загрузке
+    )
+
+    # Формирование URL до файла
+    file_url = f"http://{MINIO_HOST}/{BUCKET_NAME}/{random_filename}"
+
+    # Обработка фото
+    result = await process_photo(file_bytes, filepath=file_url)
+    
     return result
 
 
