@@ -1,5 +1,19 @@
 version: '3'
 services:
+  pg:
+    image: postgres:14.15-alpine3.20
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USERNAME=postgres
+      - POSTGRES_PASSWORD=adminpassword
+      - POSTGRES_DB=dish
+    networks:
+      - my_network
+
+
   app1:
     build:
       context: ./backend
@@ -8,8 +22,10 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379
       - RABBIT_URL=amqp://rabbitmq:5672
+      - DATABASE_URL=postgresql+asyncpg://postgres:adminpassword@pg:5432/dish
     depends_on:
-      - rabbitmq
+      rabbitmq:
+        condition: service_healthy
     networks:
       - my_network
 
@@ -21,8 +37,10 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379
       - RABBIT_URL=amqp://guest:guest@rabbitmq:5672
+      - DATABASE_URL=postgresql+asyncpg://postgres:adminpassword@pg:5432/dish
     depends_on:
-      - rabbitmq
+      rabbitmq:
+        condition: service_healthy
     networks:
       - my_network
 
@@ -36,8 +54,11 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379
       - RABBIT_URL=amqp://guest:guest@rabbitmq:5672
+    env_file:
+      - ./model_service/.env
     depends_on:
-      - rabbitmq
+      rabbitmq:
+        condition: service_healthy
     networks:
       - my_network
 
@@ -47,7 +68,7 @@ services:
       - "6389:6379"
     networks:
       - my_network
-  
+
   rabbitmq:
     image: "rabbitmq:3-management"
     ports:
@@ -75,3 +96,6 @@ services:
 
 networks:
   my_network:
+
+volumes:
+  pg_data:

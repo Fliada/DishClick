@@ -15,7 +15,7 @@ from sqlalchemy.orm import sessionmaker
 import config
 from models.ingredient import Ingredient
 from models.recipe import Recipe
-from .queue_service import send_message, fetch_recipe_from_cache
+from .queue_cache_service import send_message, fetch_recipe_from_cache
 
 logger = Logger(__name__)
 
@@ -43,10 +43,12 @@ async def process_photo(file: bytes) -> Recipe:
     with open(config.PROMPTS_PATH.PHOTO.value, "r", encoding="utf-8") as f:
         prompt = f.read()
 
-    await send_message(_request_type, prompt, encoded_photo)
-    await asyncio.sleep(3)
     response_text = await fetch_recipe_from_cache(_request_type, encoded_photo)
-    # response_text = await fetch_recipe_by_photo(prompt, encoded_photo)
+    if not response_text:
+        await send_message(_request_type, prompt, encoded_photo)
+        await asyncio.sleep(5)
+        response_text = await fetch_recipe_from_cache(_request_type, encoded_photo)
+
     try:
         return parse_recipe_response(response_text)
     except:
@@ -72,11 +74,13 @@ async def get_recipe_by_name(
         dish_name=dish_name, comment=comment, servings=servings
     )
 
-    await send_message(_request_type, prompt)
-    await asyncio.sleep(3)
-    recipe_text = await fetch_recipe_from_cache(_request_type, prompt)
     
-    # recipe_text = await fetch_recipe_by_name(prompt)
+    recipe_text = await fetch_recipe_from_cache(_request_type, prompt)
+    if not recipe_text:
+        await send_message(_request_type, prompt)
+        await asyncio.sleep(5)
+        recipe_text = await fetch_recipe_from_cache(_request_type, prompt)
+    
     try:
         return parse_recipe_response(recipe_text)
     except: 
@@ -106,11 +110,13 @@ async def find_recipes_by_ingredients(
         ingredients_list=ingredients_list, comment=comment, servings=servings
     )
 
-    await send_message(_request_type, prompt)
-    await asyncio.sleep(3)
-    recipe_text = await fetch_recipe_from_cache(_request_type, prompt)
     
-    # recipe_text = await fetch_recipe_by_ingridients(prompt)
+    recipe_text = await fetch_recipe_from_cache(_request_type, prompt)
+    if not recipe_text:
+        await send_message(_request_type, prompt)
+        await asyncio.sleep(5)
+        recipe_text = await fetch_recipe_from_cache(_request_type, prompt)
+
     print(f"Dish name: {ingredients}")
     print(f"Comment: {comment}")
     print(f"Servings: {servings}")
@@ -140,6 +146,7 @@ def parse_recipe_response(response: str) -> Recipe:
     )
 
 
+
 class RecipeService:
     def __init__(self, session_factory, recipe_table, link_new_table, recipe_ingredients_table, ingredient_table):
         self.session_factory = session_factory
@@ -151,34 +158,44 @@ class RecipeService:
     async def get_recipe_photo_by_name(self, name_dish: str):
         async with self.session_factory() as session:
             query = (
-                select(self.recipe_table.c.name_dish, self.link_new_table.c.photo)
-                .join(self.link_new_table, self.recipe_table.c.id == self.link_new_table.c.id)
-                .where(self.recipe_table.c.name_dish == name_dish)
+                select(self.recipe_table.name_dish, self.link_new_table.photo)
+                .join(self.link_new_table, self.recipe_table.id == self.link_new_table.id)
+                .where(self.recipe_table.name_dish == name_dish)
             )
             result = await session.execute(query)
             return result.fetchone()
 
+    async def get_random_recipes_dummy(self, limit: int):
+        async with self.session_factory() as session:
+            query = (
+                select(self.recipe_table)
+                    .order_by(func.random())
+                    .limit(limit)
+                )
+            result = await session.execute(query)
+            recipes_data = result.scalars().all()
+        return str(recipes_data)
+    
     async def get_random_recipes(self, limit: int):
         async with self.session_factory() as session:
-            # Использование оператора || для объединения строк в SQLite
             query = (
                 select(
-                    self.recipe_table.c.name_dish,
-                    self.recipe_table.c.manual,
-                    self.link_new_table.c.photo,
-                    func.group_concat(
-                        self.ingredient_table.c.name_ingr
-                        + ' (' + self.recipe_ingredients_table.c.count + ')',
+                    self.recipe_table.name_dish,
+                    self.recipe_table.manual,
+                    self.link_new_table.photo,
+                    func.string_agg(
+                        self.ingredient_table.name_ingr
+                        + ' (' + self.recipe_ingredients_table.count + ')',
                         ', '
                     ).label('ingredients')
                 )
-                .join(self.link_new_table, self.recipe_table.c.id == self.link_new_table.c.id)
+                .join(self.link_new_table, self.recipe_table.id == self.link_new_table.id)
                 .join(self.recipe_ingredients_table,
-                      self.recipe_table.c.id == self.recipe_ingredients_table.c.recipe_id)
-                .join(self.ingredient_table, self.recipe_ingredients_table.c.ingr_id == self.ingredient_table.c.id)
-                .where(self.link_new_table.c.photo.like("%eda.ru%"))
-                .group_by(self.recipe_table.c.id, self.recipe_table.c.name_dish, self.recipe_table.c.manual,
-                          self.link_new_table.c.photo)
+                      self.recipe_table.id == self.recipe_ingredients_table.recipe_id)
+                .join(self.ingredient_table, self.recipe_ingredients_table.ingr_id == self.ingredient_table.id)
+                # .where(self.link_new_table.photo.like("%eda.ru%"))
+                .group_by(self.recipe_table.id, self.recipe_table.name_dish, self.recipe_table.manual,
+                          self.link_new_table.photo)
                 .order_by(func.random())
                 .limit(limit)
             )

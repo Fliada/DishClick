@@ -1,5 +1,6 @@
 from fastapi import APIRouter, File, UploadFile, Depends, HTTPException, Query
-# from core.db import async_session_factory, recipe, link_new, recipe_ingredients, ingredient
+from db.database import async_session_factory
+from db.models import Recipe, LinkNew, RecipeIngredients, Ingredient
 from models.recipe_photo_response import RecipePhotoResponse
 from models.recipe_example_response import RecipeResponse
 from models.by_ingredients_Dto import by_ingredients_Dto
@@ -11,7 +12,7 @@ from services.recipe_service import (
 )
 from services.recipe_service import RecipeService
 from typing import List
-# recipe_service = RecipeService(async_session_factory, recipe, link_new,recipe_ingredients, ingredient)
+recipe_service = RecipeService(async_session_factory, Recipe, LinkNew, RecipeIngredients, Ingredient)
 router = APIRouter()
 
 
@@ -56,13 +57,13 @@ async def get_recipe_photo(name_dish: str, service: RecipeService = Depends(lamb
     return {"name_dish": result[0], "photo": result[1]}
 
 
-# @router.get("/random", response_model=List[RecipeResponse], summary="Получение случайных рецептов в качестве примеров")
-# async def get_random_recipes(
-#         limit: int = Query(5, ge=1, le=50),
-#         service: RecipeService = Depends(lambda: recipe_service)
-# ):
-#     recipes = await service.get_random_recipes(limit)
-#     if not recipes:
-#         raise HTTPException(status_code=404, detail="No recipes found")
+@router.get("/random", summary="Получение случайных рецептов в качестве примеров")
+async def get_random_recipes(
+        limit: int = Query(5, ge=1, le=50),
+        service: RecipeService = Depends(lambda: recipe_service)
+):
+    recipes = await service.get_random_recipes_dummy(limit)
+    if not recipes:
+        raise HTTPException(status_code=404, detail="No recipes found")
 
 #     return recipes
