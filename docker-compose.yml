@@ -1,10 +1,31 @@
 version: '3'
 services:
+  pg:
+    image: postgres:14.15-alpine3.20
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USERNAME=postgres
+      - POSTGRES_PASSWORD=adminpassword
+      - POSTGRES_DB=dish
+    networks:
+      - my_network
+
+
   app1:
     build:
       context: ./backend
     volumes:
       - ./backend/app:/app
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - RABBIT_URL=amqp://rabbitmq:5672
+      - DATABASE_URL=postgresql+asyncpg://postgres:adminpassword@pg:5432/dish
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     networks:
       - my_network
 
@@ -13,8 +34,53 @@ services:
       context: ./backend
     volumes:
       - ./backend/app:/app
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - RABBIT_URL=amqp://guest:guest@rabbitmq:5672
+      - DATABASE_URL=postgresql+asyncpg://postgres:adminpassword@pg:5432/dish
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     networks:
       - my_network
+
+  model_service:
+    build: 
+      context: model_service
+    volumes:
+      - ./model_service/app:/app
+    ports:
+      - "81:81"
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - RABBIT_URL=amqp://guest:guest@rabbitmq:5672
+    env_file:
+      - ./model_service/.env
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - my_network
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6389:6379"
+    networks:
+      - my_network
+
+  rabbitmq:
+    image: "rabbitmq:3-management"
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - my_network
+    healthcheck:
+      test: ["CMD", "rabbitmqctl", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   nginx:
     image: nginx:latest
@@ -45,3 +111,6 @@ services:
 
 networks:
   my_network:
+
+volumes:
+  pg_data:
