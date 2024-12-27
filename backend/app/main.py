@@ -1,10 +1,28 @@
+import logging
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+from db.fake_data import fake_data
 from api.routes import recipe
-from models.histoty_record import HistoryRecord
+from models.history_record import HistoryRecord
 
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # await fake_data()
+    
+    logging.warning('Setup')
+    yield
+    logging.warning('Cleaning up resources...')
+
+
+app = FastAPI(lifespan=lifespan)
+
+# app = FastAPI()
+
+
+
 
 
 origins = [
